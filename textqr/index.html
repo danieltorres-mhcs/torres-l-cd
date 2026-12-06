@@ -183,8 +183,6 @@ function generateQr() {
     qr.make();
 
     const size = qr.getModuleCount();
-
-    // One-module outline
     const quietZone = 1;
     const total = size + quietZone * 2;
 
@@ -194,43 +192,25 @@ function generateQr() {
       let line = '';
 
       for (let x = 0; x < total; x++) {
-
         const topY = y - quietZone;
         const bottomY = y + 1 - quietZone;
         const moduleX = x - quietZone;
 
         const topInside =
-          topY >= 0 &&
-          topY < size &&
-          moduleX >= 0 &&
-          moduleX < size;
+          topY >= 0 && topY < size &&
+          moduleX >= 0 && moduleX < size;
 
         const bottomInside =
-          bottomY >= 0 &&
-          bottomY < size &&
-          moduleX >= 0 &&
-          moduleX < size;
+          bottomY >= 0 && bottomY < size &&
+          moduleX >= 0 && moduleX < size;
 
-        const topDark =
-          topInside && qr.isDark(topY, moduleX);
+        const topDark = topInside && qr.isDark(topY, moduleX);
+        const bottomDark = bottomInside && qr.isDark(bottomY, moduleX);
 
-        const bottomDark =
-          bottomInside && qr.isDark(bottomY, moduleX);
+        const topFill = isInverted ? !topDark : topDark;
+        const bottomFill = isInverted ? !bottomDark : bottomDark;
 
-        // Invert everything, including the outline
-        const topFill = isInverted
-          ? !(topInside && topDark)
-          : (topInside && topDark);
-
-        const bottomFill = isInverted
-          ? !(bottomInside && bottomDark)
-          : (bottomInside && bottomDark);
-
-        const isLastRow = y + 2 >= total;
-
-        if (isLastRow) {
-          line += topFill ? '▀' : ' ';
-        } else if (topFill && bottomFill) {
+        if (topFill && bottomFill) {
           line += '█';
         } else if (topFill) {
           line += '▀';
@@ -239,12 +219,17 @@ function generateQr() {
         } else {
           line += ' ';
         }
+      }
+
+      // Make the final row use upper-half blocks
+      if (y + 2 >= total) {
+        line = line.replace(/█/g, '▀').replace(/▄/g, ' ');
+      }
 
       rows.push(line);
     }
 
     currentText = rows.join('\n');
-
     preview.textContent = currentText;
     message.textContent = `${size} × ${size} modules`;
 
@@ -253,10 +238,8 @@ function generateQr() {
 
   } catch (error) {
     currentText = '';
-
     preview.textContent = 'Could not create this QR code.';
     message.textContent = 'Text may be too long. Try shorter input.';
-
     copyButton.disabled = true;
     downloadButton.disabled = true;
   }
