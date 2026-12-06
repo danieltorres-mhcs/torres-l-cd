@@ -210,7 +210,15 @@ function generateQr() {
         const topFill = isInverted ? !topDark : topDark;
         const bottomFill = isInverted ? !bottomDark : bottomDark;
 
-        if (topFill && bottomFill) {
+        const isLastRow = y + 2 >= total;
+
+        if (isLastRow) {
+          if (isInverted) {
+            line += topFill ? '▀' : ' ';
+          } else {
+            line += topFill ? '▀' : ' ';
+          }
+        } else if (topFill && bottomFill) {
           line += '█';
         } else if (topFill) {
           line += '▀';
@@ -219,7 +227,6 @@ function generateQr() {
         } else {
           line += ' ';
         }
-      }
 
       // Make the final row use upper-half blocks
       if (y + 2 >= total) {
