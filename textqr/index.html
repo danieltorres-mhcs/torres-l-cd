@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Text QR Generator</title>
+
+<style>
+:root {
+  font-family: Arial, sans-serif;
+  color: #111;
+  background: #f4f4f4;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  padding: 32px 18px;
+}
+
+main {
+  width: min(100%, 760px);
+  margin: 0 auto;
+}
+
+h1 {
+  margin: 0 0 18px;
+  font-size: 25px;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 116px;
+  resize: vertical;
+  padding: 13px;
+  border: 1px solid #bdbdbd;
+  border-radius: 0;
+  background: #fff;
+  color: #111;
+  font: 14px/1.5 monospace;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 18px;
+}
+
+button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #111;
+  border-radius: 0;
+  background: #111;
+  color: #fff;
+  font: 600 13px Arial, sans-serif;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #fff;
+  color: #111;
+}
+
+button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+#message {
+  min-height: 18px;
+  margin: -8px 0 12px;
+  color: #555;
+  font-size: 12px;
+}
+
+.output {
+  width: 100%;
+  min-height: 180px;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #bdbdbd;
+  background: #fff;
+}
+
+#qrText {
+  display: block;
+  width: max-content;
+  margin: 0;
+  color: #111;
+  background: #fff;
+  font-family: "Courier New", monospace;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.2;
+  white-space: pre;
+  user-select: text;
+}
+
+@media (max-width: 480px) {
+  body {
+    padding: 22px 12px;
+  }
+
+  h1 {
+    font-size: 22px;
+  }
+
+  #qrText {
+    font-size: 7px;
+  }
+
+  .output {
+    padding: 12px;
+  }
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>Text QR Generator</h1>
+
+<textarea id="content" spellcheck="false" placeholder="Enter a URL, email, phone number, or any text...">https://example.com</textarea>
+
+<div class="actions">
+  <button id="generate">Generate QR</button>
+  <button id="invert" class="secondary">Light mode</button>
+  <button id="copy" class="secondary" disabled>Copy text</button>
+  <button id="download" class="secondary" disabled>Save .txt</button>
+</div>
+
+<p id="message"></p>
+
+<section class="output">
+  <pre id="qrText">Your QR code will appear here.</pre>
+</section>
+
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+
+<script>
+const input = document.getElementById('content');
+const preview = document.getElementById('qrText');
+const message = document.getElementById('message');
+
+const copyButton = document.getElementById('copy');
+const downloadButton = document.getElementById('download');
+const invertButton = document.getElementById('invert');
+
+let currentText = '';
+let isInverted = false;
+
+function generateQr() {
+  const value = input.value;
+
+  if (!value.trim()) {
+    message.textContent = 'Enter some text first.';
+    preview.textContent = '';
+    currentText = '';
+    copyButton.disabled = true;
+    downloadButton.disabled = true;
+    return;
+  }
+
+  if (typeof qrcode !== 'function') {
+    message.textContent = 'QR library could not load. Check your internet connection.';
+    return;
+  }
+
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(value);
+    qr.make();
+
+    const size = qr.getModuleCount();
+
+    // One-module outline
+    const quietZone = 1;
+    const total = size + quietZone * 2;
+
+    const rows = [];
+
+    for (let y = 0; y < total; y += 2) {
+      let line = '';
+
+      for (let x = 0; x < total; x++) {
+
+        const topY = y - quietZone;
+        const bottomY = y + 1 - quietZone;
+        const moduleX = x - quietZone;
+
+        const topInside =
+          topY >= 0 &&
+          topY < size &&
+          moduleX >= 0 &&
+          moduleX < size;
+
+        const bottomInside =
+          bottomY >= 0 &&
+          bottomY < size &&
+          moduleX >= 0 &&
+          moduleX < size;
+
+        const topDark =
+          topInside && qr.isDark(topY, moduleX);
+
+        const bottomDark =
+          bottomInside && qr.isDark(bottomY, moduleX);
+
+        // Invert everything, including the outline
+        const topFill = isInverted
+          ? !(topInside && topDark)
+          : (topInside && topDark);
+
+        const bottomFill = isInverted
+          ? !(bottomInside && bottomDark)
+          : (bottomInside && bottomDark);
+
+        if (topFill && bottomFill) {
+          line += '█';
+        } else if (topFill) {
+          line += '▀';
+        } else if (bottomFill) {
+          line += '▄';
+        } else {
+          line += ' ';
+        }
+      }
+
+      rows.push(line);
+    }
+
+    currentText = rows.join('\n');
+
+    preview.textContent = currentText;
+    message.textContent = `${size} × ${size} modules`;
+
+    copyButton.disabled = false;
+    downloadButton.disabled = false;
+
+  } catch (error) {
+    currentText = '';
+
+    preview.textContent = 'Could not create this QR code.';
+    message.textContent = 'Text may be too long. Try shorter input.';
+
+    copyButton.disabled = true;
+    downloadButton.disabled = true;
+  }
+}
+
+// Generate button
+document.getElementById('generate')
+  .addEventListener('click', generateQr);
+
+// Invert button
+invertButton.addEventListener('click', () => {
+  isInverted = !isInverted;
+
+  invertButton.textContent =
+    `${isInverted ? 'Dark' : 'Light'} mode`;
+
+  invertButton.setAttribute(
+    'aria-pressed',
+    String(isInverted)
+  );
+
+  generateQr();
+});
+
+// Copy QR text
+copyButton.addEventListener('click', async () => {
+  if (!currentText) return;
+
+  try {
+    await navigator.clipboard.writeText(currentText);
+    message.textContent = 'QR text copied.';
+  } catch (error) {
+    message.textContent =
+      'Copy blocked. Select and copy the QR text manually.';
+  }
+});
+
+// Download QR text
+downloadButton.addEventListener('click', () => {
+  if (!currentText) return;
+
+  const file = new Blob(
+    [currentText],
+    { type: 'text/plain;charset=utf-8' }
+  );
+
+  const url = URL.createObjectURL(file);
+
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'qr-code.txt';
+
+  link.click();
+
+  URL.revokeObjectURL(url);
+});
+
+// Initial QR code
+generateQr();
+</script>
+
+</body>
+</html>
